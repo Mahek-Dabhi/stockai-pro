@@ -593,11 +593,10 @@
             <!-- Actions -->
             <td>
               <div class="action-btns">
-                <a href="{% url 'dashboard:stock_detail' stock.symbol %}" class="btn-action view" title="View Chart">
+                <a href="{% url 'stock_detail' stock.symbol %}" class="btn-action view" title="View Chart">
                   <i class="fas fa-chart-line"></i>
                 </a>
-                <a href="{% url 'ai_prediction:prediction' %}?symbol={{ stock.symbol }}" class="btn-action predict" title="AI Predict">
-                  <i class="fas fa-robot"></i>
+                  <a href="{% url 'ai_prediction' %}?symbol={{ stock.symbol }}" class="btn-action predict" title="AI Predict">                  <i class="fas fa-robot"></i>
                 </a>
                 <form method="POST" action="{% url 'watchlist:remove' item.pk %}" style="display:inline;" onsubmit="return confirm('Remove {{ stock.symbol }} from watchlist?')">
                   {% csrf_token %}

@@ -2,11 +2,108 @@
 {% load static %}
 {% block extra_css %}
 <style>
-.chat-wrapper {
+/* ── Layout: history panel + chat ── */
+.chat-layout {
     display: flex;
-    flex-direction: column;
+    gap: 16px;
     height: calc(100vh - 140px);
 }
+.chat-wrapper {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ── History panel ── */
+.history-panel {
+    width: 260px;
+    flex-shrink: 0;
+    background: var(--bg-panel);
+    border: 1px solid var(--bg-hover);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
+}
+.new-chat-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: linear-gradient(135deg, var(--cyan), var(--teal));
+    color: #0B0C10;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    padding: 10px 14px;
+    border-radius: 10px;
+    transition: transform 0.2s;
+}
+.new-chat-btn:hover { transform: translateY(-1px); color: #0B0C10; }
+.history-title {
+    font-size: 12px;
+    color: #888;
+    padding: 0 4px;
+}
+.history-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.history-item {
+    display: flex;
+    align-items: center;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    transition: background 0.2s;
+}
+.history-item:hover { background: var(--bg-hover); }
+.history-item.active {
+    background: rgba(102,252,241,0.08);
+    border-color: rgba(102,252,241,0.2);
+}
+.history-item form { margin: 0; }
+.history-link {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
+    color: var(--text-main);
+    text-decoration: none;
+    font-size: 13px;
+}
+.history-link i { color: var(--violet); font-size: 11px; }
+.history-link span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.history-del {
+    background: none;
+    border: none;
+    color: #666;
+    padding: 6px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: color 0.2s;
+}
+.history-del:hover { color: var(--crimson); }
+.history-empty {
+    color: #666;
+    font-size: 12px;
+    padding: 8px 4px;
+    line-height: 1.5;
+}
+
+/* ── Chat (unchanged) ── */
 .chat-header {
     background: var(--bg-panel);
     border: 1px solid var(--bg-hover);
@@ -148,6 +245,13 @@
     white-space: nowrap;
 }
 .quick-btn:hover { background: rgba(102,252,241,0.1); }
+
+/* Narrow screens: history stacks above the chat */
+@media (max-width: 900px) {
+    .chat-layout { flex-direction: column; height: auto; }
+    .history-panel { width: 100%; max-height: 190px; }
+    .chat-wrapper { height: calc(100vh - 140px); }
+}
 </style>
 {% endblock %}
 {% block chat_active %}active{% endblock %}
@@ -164,62 +268,90 @@
         <button class="quick-btn" onclick="sendQuick('What is the current trend of Nifty 50?')">Nifty Trend</button>
         <button class="quick-btn" onclick="sendQuick('Should I invest in TCS now?')">TCS Analysis</button>
         <button class="quick-btn" onclick="sendQuick('What is RSI indicator?')">RSI Guide</button>
-        <button class="quick-btn" onclick="sendQuick('Best stocks to buy in 2025?')">Top Picks</button>
+        <button class="quick-btn" onclick="sendQuick('Which Indian stocks are worth watching right now?')">Top Picks</button>
     </div>
 </div>
 
-<div class="chat-wrapper">
-    <div class="chat-header">
-        <div class="ai-avatar"><i class="fas fa-robot" style="color:#0B0C10;"></i></div>
-        <div>
-            <div style="color:#fff; font-weight:600; font-size:14px;">StockAI Assistant</div>
-            <div style="color:var(--teal); font-size:11px;"><i class="fas fa-circle me-1" style="font-size:7px;"></i>Online · Stock Market Expert</div>
-        </div>
-        <div style="margin-left:auto; font-size:12px; color:#888;">
-            <i class="fas fa-shield-alt me-1" style="color:var(--violet);"></i>Stock queries only
-        </div>
-    </div>
+<div class="chat-layout">
 
-    <div class="chat-messages" id="chatMessages">
-        <div class="message-row">
-            <div class="msg-avatar ai"><i class="fas fa-robot"></i></div>
-            <div class="msg-bubble ai">
-                <strong style="color:var(--violet);">StockAI Pro</strong><br>
-                Hello! I'm your AI stock market assistant. I can help you with:<br><br>
-                📈 Stock analysis and trends<br>
-                💰 Investment strategies<br>
-                📊 Technical indicators (RSI, MA, etc.)<br>
-                🏦 Indian market insights (NSE/BSE)<br><br>
-                <em style="color:#888; font-size:12px;">Note: I only answer stock market related questions.</em>
+    <!-- ── History ── -->
+    <aside class="history-panel">
+        <a href="{% url 'ai_chat' %}" class="new-chat-btn">
+            <i class="fas fa-plus"></i> New Chat
+        </a>
+        <div class="history-title">History</div>
+        <div class="history-list">
+            {% for c in conversations %}
+            <div class="history-item {% if active_conversation and c.id == active_conversation.id %}active{% endif %}">
+                <a href="{% url 'chat_conversation' c.id %}" class="history-link" title="{{ c.title }}">
+                    <i class="fas fa-comment"></i>
+                    <span>{{ c.title }}</span>
+                </a>
+                <form method="POST" action="{% url 'chat_delete' c.id %}" onsubmit="return confirm('Delete this chat? This cannot be undone.')">
+                    {% csrf_token %}
+                    <button type="submit" class="history-del" title="Delete chat"><i class="fas fa-trash-alt"></i></button>
+                </form>
+            </div>
+            {% empty %}
+            <div class="history-empty">No saved chats yet. Ask a question and it will appear here.</div>
+            {% endfor %}
+        </div>
+    </aside>
+
+    <!-- ── Chat ── -->
+    <div class="chat-wrapper">
+        <div class="chat-header">
+            <div class="ai-avatar"><i class="fas fa-robot" style="color:#0B0C10;"></i></div>
+            <div>
+                <div style="color:#fff; font-weight:600; font-size:14px;">StockAI Assistant</div>
+                <div style="color:var(--teal); font-size:11px;"><i class="fas fa-circle me-1" style="font-size:7px;"></i>Online · Stock Market Expert</div>
+            </div>
+            <div style="margin-left:auto; font-size:12px; color:#888;">
+                <i class="fas fa-shield-alt me-1" style="color:var(--violet);"></i>Stock queries only
             </div>
         </div>
 
-        {% for chat in chats %}
-        <div class="message-row user">
-            <div class="msg-avatar user">{{ request.user.username|slice:":2"|upper }}</div>
-            <div class="msg-bubble user">{{ chat.message }}</div>
-        </div>
-        <div class="message-row">
-            <div class="msg-avatar ai"><i class="fas fa-robot"></i></div>
-            <div class="msg-bubble {% if chat.is_blocked %}blocked{% else %}ai{% endif %}">{{ chat.response }}</div>
-        </div>
-        {% endfor %}
+        <div class="chat-messages" id="chatMessages">
+            <div class="message-row">
+                <div class="msg-avatar ai"><i class="fas fa-robot"></i></div>
+                <div class="msg-bubble ai">
+                    <strong style="color:var(--violet);">StockAI Pro</strong><br>
+                    Hello! I'm your AI stock market assistant. I can help you with:<br><br>
+                    📈 Stock analysis and trends<br>
+                    💰 Investment strategies<br>
+                    📊 Technical indicators (RSI, MA, etc.)<br>
+                    🏦 Indian market insights (NSE/BSE)<br><br>
+                    <em style="color:#888; font-size:12px;">Note: I only answer stock market related questions.</em>
+                </div>
+            </div>
 
-        <div class="message-row" id="typingRow" style="display:none;">
-            <div class="msg-avatar ai"><i class="fas fa-robot"></i></div>
-            <div class="typing-indicator" style="display:flex;" id="typingIndicator">
-                <div class="typing-dot"></div>
-                <div class="typing-dot"></div>
-                <div class="typing-dot"></div>
+            {% for chat in chats %}
+            <div class="message-row user">
+                <div class="msg-avatar user">{{ request.user.username|slice:":2"|upper }}</div>
+                <div class="msg-bubble user">{{ chat.message|linebreaksbr }}</div>
+            </div>
+            <div class="message-row">
+                <div class="msg-avatar ai"><i class="fas fa-robot"></i></div>
+                <div class="msg-bubble {% if chat.is_blocked %}blocked{% else %}ai{% endif %}">{{ chat.response|linebreaksbr }}</div>
+            </div>
+            {% endfor %}
+
+            <div class="message-row" id="typingRow" style="display:none;">
+                <div class="msg-avatar ai"><i class="fas fa-robot"></i></div>
+                <div class="typing-indicator" style="display:flex;" id="typingIndicator">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                </div>
             </div>
         </div>
-    </div>
 
-    <div class="chat-input-area">
-        <textarea class="chat-input" id="chatInput" placeholder="Ask about stocks, market trends, investments..." rows="1"></textarea>
-        <button class="send-btn" onclick="sendMessage()">
-            <i class="fas fa-paper-plane"></i>
-        </button>
+        <div class="chat-input-area">
+            <textarea class="chat-input" id="chatInput" placeholder="Ask about stocks, market trends, investments..." rows="1"></textarea>
+            <button class="send-btn" onclick="sendMessage()">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
     </div>
 </div>
 {% endblock %}
@@ -229,6 +361,11 @@
 const chatMessages = document.getElementById('chatMessages');
 const chatInput = document.getElementById('chatInput');
 const typingRow = document.getElementById('typingRow');
+const CHAT_BASE = "{% url 'ai_chat' %}";
+
+// null = a new chat that has not been saved yet
+let conversationId = {% if active_conversation %}{{ active_conversation.id }}{% else %}null{% endif %};
+let sending = false;
 
 chatMessages.scrollTop = chatMessages.scrollHeight;
 
@@ -244,6 +381,10 @@ function sendQuick(msg) {
     sendMessage();
 }
 
+function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 function addMessage(text, type) {
     const row = document.createElement('div');
     row.className = `message-row ${type === 'user' ? 'user' : ''}`;
@@ -253,16 +394,18 @@ function addMessage(text, type) {
         : `<i class="fas fa-robot"></i>`;
     row.innerHTML = `
         <div class="msg-avatar ${type === 'user' ? 'user' : 'ai'}">${avatarContent}</div>
-        <div class="msg-bubble ${isBlocked ? 'blocked' : type}">${text}</div>
+        <div class="msg-bubble ${isBlocked ? 'blocked' : type}">${escapeHtml(text).replace(/\n/g, '<br>')}</div>
     `;
     chatMessages.insertBefore(row, typingRow);
     chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
 async function sendMessage() {
+    if (sending) return;
     const message = chatInput.value.trim();
     if (!message) return;
 
+    sending = true;
     addMessage(message, 'user');
     chatInput.value = '';
     typingRow.style.display = 'flex';
@@ -275,14 +418,25 @@ async function sendMessage() {
                 'Content-Type': 'application/json',
                 'X-CSRFToken': '{{ csrf_token }}'
             },
-            body: JSON.stringify({ message: message })
+            body: JSON.stringify({ message: message, conversation_id: conversationId })
         });
         const data = await response.json();
         typingRow.style.display = 'none';
-        addMessage(data.response, data.is_blocked ? 'blocked' : 'ai');
-    } catch(e) {
+
+        // First message of a new chat: open the saved chat so it appears in History
+        if (data.new_conversation) {
+            window.location.replace(CHAT_BASE + 'c/' + data.conversation_id + '/');
+            return;
+        }
+        if (data.conversation_id) conversationId = data.conversation_id;
+
+        const failed = data.is_blocked || data.is_error || data.error;
+        addMessage(data.response || data.error || 'No response received.', failed ? 'blocked' : 'ai');
+    } catch (e) {
         typingRow.style.display = 'none';
-        addMessage('Error connecting to AI. Please try again.', 'blocked');
+        addMessage('Could not reach the server. Check your connection and try again.', 'blocked');
+    } finally {
+        sending = false;
     }
 }
 </script>
